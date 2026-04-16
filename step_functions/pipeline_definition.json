@@ -1,0 +1,67 @@
+{
+  "Comment": "Data Pipeline Orchestration — Crawl → ETL → Validate → Curate",
+  "StartAt": "StartRawCrawler",
+  "States": {
+    "StartRawCrawler": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startCrawler.sync",
+      "Parameters": { "Name": "data-pipeline-dev-raw-crawler" },
+      "Next": "RunCleanOrders",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotifyFailure" }]
+    },
+    "RunCleanOrders": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": { "JobName": "data-pipeline-dev-clean-orders" },
+      "Next": "RunCleanExchangeRates",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotifyFailure" }]
+    },
+    "RunCleanExchangeRates": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": { "JobName": "data-pipeline-dev-clean-exchange-rates" },
+      "Next": "ValidateData",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotifyFailure" }]
+    },
+    "ValidateData": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:000000000000:function:data-pipeline-dev-validation",
+      "Next": "StartProcessedCrawler",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotifyFailure" }]
+    },
+    "StartProcessedCrawler": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startCrawler.sync",
+      "Parameters": { "Name": "data-pipeline-dev-processed-crawler" },
+      "Next": "RunJoinAnalytics",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotifyFailure" }]
+    },
+    "RunJoinAnalytics": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": { "JobName": "data-pipeline-dev-join-analytics" },
+      "Next": "NotifySuccess",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotifyFailure" }]
+    },
+    "NotifySuccess": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:us-east-1:000000000000:data-pipeline-dev-alerts",
+        "Subject": "[SUCCESS] Data Pipeline Completed",
+        "Message": "All pipeline stages completed successfully."
+      },
+      "End": true
+    },
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:us-east-1:000000000000:data-pipeline-dev-alerts",
+        "Subject": "[FAILURE] Data Pipeline Failed",
+        "Message": "Pipeline failed. Check CloudWatch logs."
+      },
+      "End": true
+    }
+  }
+}

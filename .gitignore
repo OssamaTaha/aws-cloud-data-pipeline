@@ -1,0 +1,11 @@
+__pycache__
+*.pyc
+*.zip
+.streamlit/
+*.log
+.env
+.terraform/
+terraform.tfstate
+terraform.tfstate.backup
+.terraform.lock.hcl
+.build/
